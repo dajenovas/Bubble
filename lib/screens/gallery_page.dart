@@ -9,17 +9,13 @@ import 'dart:math' as math;
 // ── Helper: renders asset / local file / network URL ──────────────────────
 
 Widget buildMemoryImage(String? url, {BoxFit fit = BoxFit.cover, double? width, double? height}) {
-  debugPrint('🖼️ buildMemoryImage called with: $url');
-  
   if (url == null) {
-    debugPrint('⚠️ URL is null');
     return Container(
       color: const Color(0xFFEEE8E0),
       child: const Icon(Icons.image_outlined, color: Color(0xFFB5294E)),
     );
   }
   if (url.startsWith('http')) {
-    debugPrint('🌐 Loading network image: $url');
     return Image.network(
       url,
       fit: fit,
@@ -35,7 +31,6 @@ Widget buildMemoryImage(String? url, {BoxFit fit = BoxFit.cover, double? width, 
               ),
             ),
       errorBuilder: (_, __, ___) {
-        debugPrint('❌ Failed to load network image: $url');
         return Container(
           color: const Color(0xFFEEE8E0),
           child: const Icon(Icons.broken_image_outlined, color: Color(0xFFB5294E)),
@@ -44,14 +39,13 @@ Widget buildMemoryImage(String? url, {BoxFit fit = BoxFit.cover, double? width, 
     );
   }
   if (url.startsWith('assets/')) {
-    debugPrint('📦 Loading asset image: $url');
     return Image.asset(url, fit: fit, width: width, height: height,
         errorBuilder: (_, __, ___) => Container(
           color: const Color(0xFFEEE8E0),
           child: const Icon(Icons.image_outlined, color: Color(0xFFB5294E)),
         ));
   }
-  debugPrint('💾 Loading local file: $url');
+
   return Image.file(File(url), fit: fit, width: width, height: height,
       errorBuilder: (_, __, ___) => Container(
         color: const Color(0xFFEEE8E0),
@@ -108,10 +102,8 @@ class _GalleryPageState extends State<GalleryPage> {
           _isRefreshing = true;
           await _store.refresh();
           _isRefreshing = false;
-          debugPrint('📶 WiFi auto-refresh completed');
         }
       } catch (e) {
-        debugPrint('Connectivity check error: $e');
       }
     }
   }
@@ -139,8 +131,10 @@ class _GalleryPageState extends State<GalleryPage> {
   List<PhotoItem> get _filtered {
     final photosOnly =
         _store.items.where((p) => p.type == ScrapItemType.polaroid).toList();
-    if (_selectedCat == 'all') return photosOnly;
-    return photosOnly.where((p) => p.category == _selectedCat).toList();
+    final filtered = _selectedCat == 'all' 
+        ? photosOnly 
+        : photosOnly.where((p) => p.category == _selectedCat).toList();
+    return filtered.reversed.toList();
   }
 
   Future<void> _addPhoto() async {
@@ -151,6 +145,7 @@ class _GalleryPageState extends State<GalleryPage> {
 
   Future<void> _showAddDialog(String path) async {
     final captionCtrl = TextEditingController();
+    final newCategoryCtrl = TextEditingController();
     String selectedCat = 'all';
 
     await showDialog(
@@ -165,75 +160,120 @@ class _GalleryPageState extends State<GalleryPage> {
                         fontFamily: 'Georgia',
                         fontStyle: FontStyle.italic,
                         color: Color(0xFF4A2E2E))),
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  // Preview (always local at this stage)
-                  ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(File(path),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover)),
-                  const SizedBox(height: 14),
-                  TextField(
-                      controller: captionCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Caption (optional)',
-                        hintStyle: TextStyle(
-                            color: const Color(0xFF9E8880).withOpacity(0.6),
-                            fontSize: 13),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE0D0CC))),
-                        focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFB5294E))),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                      )),
-                  const SizedBox(height: 14),
-                  const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Category',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                              color: Color(0xFF4A2E2E)))),
-                  const SizedBox(height: 8),
-                  Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children:
-                          ['all', 'dates', 'selfies', 'cuddles'].map((cat) {
-                        final sel = selectedCat == cat;
-                        return GestureDetector(
-                          onTap: () => ss(() => selectedCat = cat),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: sel
-                                  ? const Color(0xFFB5294E)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(50),
-                              border: Border.all(
-                                  color: sel
-                                      ? const Color(0xFFB5294E)
-                                      : const Color(0xFFCCC0BC)),
-                            ),
-                            child: Text(
-                                cat[0].toUpperCase() + cat.substring(1),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                content: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    // Preview (always local at this stage)
+                    ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(File(path),
+                            height: 120,
+                            width: double.infinity,
+                            fit: BoxFit.cover)),
+                    const SizedBox(height: 14),
+                    TextField(
+                        controller: captionCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'Caption (optional)',
+                          hintStyle: TextStyle(
+                              color: const Color(0xFF9E8880).withOpacity(0.6),
+                              fontSize: 13),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFE0D0CC))),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFB5294E))),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        )),
+                    const SizedBox(height: 14),
+                    const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Category',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: Color(0xFF4A2E2E)))),
+                    const SizedBox(height: 8),
+                    Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: _store.categories.map((cat) {
+                          final sel = selectedCat == cat;
+                          return GestureDetector(
+                            onTap: () => ss(() => selectedCat = cat),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: sel
+                                    ? const Color(0xFFB5294E)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(50),
+                                border: Border.all(
                                     color: sel
-                                        ? Colors.white
-                                        : const Color(0xFF5C4040))),
+                                        ? const Color(0xFFB5294E)
+                                        : const Color(0xFFCCC0BC)),
+                              ),
+                              child: Text(
+                                  cat[0].toUpperCase() + cat.substring(1),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: sel
+                                          ? Colors.white
+                                          : const Color(0xFF5C4040))),
+                            ),
+                          );
+                        }).toList()),
+                    const SizedBox(height: 14),
+                    const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Create new category (optional)',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                color: Color(0xFF9E8880)))),
+                    const SizedBox(height: 8),
+                    TextField(
+                        controller: newCategoryCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'E.g., "Adventures", "Rainy days"',
+                          hintStyle: TextStyle(
+                              color: const Color(0xFF9E8880).withOpacity(0.5),
+                              fontSize: 12),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFE0D0CC))),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFB5294E))),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          suffixIcon: GestureDetector(
+                            onTap: () async {
+                              final catName = newCategoryCtrl.text.trim();
+                              if (catName.isNotEmpty) {
+                                await _store.addCategory(catName);
+                                ss(() {
+                                  selectedCat = catName.toLowerCase();
+                                  newCategoryCtrl.clear();
+                                });
+                              }
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.all(8.0),
+                              child: Icon(Icons.add_circle_outline,
+                                  color: Color(0xFFB5294E), size: 20),
+                            ),
                           ),
-                        );
-                      }).toList()),
-                ]),
+                        )),
+                  ]),
+                ),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -254,6 +294,12 @@ class _GalleryPageState extends State<GalleryPage> {
 
     final rng = math.Random();
     final rotations = [-0.08, -0.05, 0.04, 0.07, -0.03, 0.06];
+    final alignmentChoice = rng.nextInt(3); // 0=left, 1=center, 2=right
+    final bool alignRight = alignmentChoice == 2;
+    final double rotation = alignmentChoice == 1 
+        ? 0.0 
+        : rotations[rng.nextInt(rotations.length)];
+    
     await _store.addItem(PhotoItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       type: ScrapItemType.polaroid,
@@ -261,8 +307,8 @@ class _GalleryPageState extends State<GalleryPage> {
       isNetworkImage: false,
       caption:
           captionCtrl.text.trim().isEmpty ? null : captionCtrl.text.trim(),
-      rotation: rotations[rng.nextInt(rotations.length)],
-      alignRight: rng.nextBool(),
+      rotation: rotation,
+      alignRight: alignRight,
       category: selectedCat,
     ));
   }
@@ -286,6 +332,7 @@ class _GalleryPageState extends State<GalleryPage> {
                   delegate: _ChipDelegate(
                     selected: _selectedCat,
                     onSelect: (c) => setState(() => _selectedCat = c),
+                    categories: _store.categories,
                   ),
                 ),
                 if (_filtered.isEmpty)
@@ -311,8 +358,6 @@ class _GalleryPageState extends State<GalleryPage> {
                     delegate: SliverChildBuilderDelegate(
                       (ctx, i) => _PhotoCard(
                         photo: _filtered[i],
-                        onLike: () =>
-                            _store.incrementLike(_filtered[i].id),
                         onTap: () => _showPhotoOverlay(_filtered[i]),
                       ),
                       childCount: _filtered.length,
@@ -342,11 +387,11 @@ class _AppBar extends StatelessWidget {
         padding:
             const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Row(children: [
-          const CircleAvatar(
-              radius: 18,
-              backgroundColor: Color(0xFFE8D5D5),
-              backgroundImage:
-                  NetworkImage('https://picsum.photos/seed/avatar1/80/80')),
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: const Color(0xFFE8D5D5),
+            backgroundImage: const AssetImage('assets/icon.png'),
+          ),
           const Spacer(),
           const Text('Our Little Bubble',
               style: TextStyle(
@@ -387,7 +432,12 @@ class _Header extends StatelessWidget {
 class _ChipDelegate extends SliverPersistentHeaderDelegate {
   final String selected;
   final void Function(String) onSelect;
-  _ChipDelegate({required this.selected, required this.onSelect});
+  final List<String> categories;
+  _ChipDelegate({
+    required this.selected,
+    required this.onSelect,
+    required this.categories,
+  });
 
   @override
   double get minExtent => 56;
@@ -403,7 +453,7 @@ class _ChipDelegate extends SliverPersistentHeaderDelegate {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: ['all', 'dates', 'selfies', 'cuddles'].map((cat) {
+          children: categories.map((cat) {
             final isSelected = cat == selected;
             final label = cat[0].toUpperCase() + cat.substring(1);
             return Padding(
@@ -449,10 +499,9 @@ class _ChipDelegate extends SliverPersistentHeaderDelegate {
 
 class _PhotoCard extends StatelessWidget {
   final PhotoItem photo;
-  final VoidCallback onLike;
   final VoidCallback onTap;
   const _PhotoCard(
-      {required this.photo, required this.onLike, required this.onTap});
+      {required this.photo, required this.onTap});
 
   @override
   Widget build(BuildContext context) => GestureDetector(
@@ -514,7 +563,6 @@ class _PhotoOverlay extends StatefulWidget {
 class _PhotoOverlayState extends State<_PhotoOverlay>
     with SingleTickerProviderStateMixin {
   late AnimationController _anim;
-  bool _isLiked = false;
 
   @override
   void initState() {
@@ -522,6 +570,42 @@ class _PhotoOverlayState extends State<_PhotoOverlay>
     _anim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 400));
     _anim.forward();
+  }
+
+  String _formatDate(String id) {
+    try {
+      final timestamp = int.parse(id);
+      final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final yesterday =
+          DateTime(now.year, now.month, now.day).subtract(const Duration(days: 1));
+      final dateOnly = DateTime(date.year, date.month, date.day);
+
+      if (dateOnly == today) {
+        return 'Today at ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+      } else if (dateOnly == yesterday) {
+        return 'Yesterday at ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+      } else {
+        final months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec'
+        ];
+        return '${date.day} ${months[date.month - 1]} ${date.year}';
+      }
+    } catch (e) {
+      return 'Unknown date';
+    }
   }
 
   @override
@@ -637,71 +721,14 @@ class _PhotoOverlayState extends State<_PhotoOverlay>
                                 height: 1,
                                 color: const Color(0xFFE0D0CC)),
                             const SizedBox(height: 16),
-                            Row(children: [
-                              GestureDetector(
-                                onTap: () {
-                                  setState(
-                                      () => _isLiked = !_isLiked);
-                                  if (_isLiked) {
-                                    widget.store.incrementLike(
-                                        widget.photo.id);
-                                  }
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: _isLiked
-                                        ? const Color(0xFFB5294E)
-                                        : Colors.white,
-                                    borderRadius:
-                                        BorderRadius.circular(50),
-                                    border: Border.all(
-                                        color: const Color(0xFFB5294E),
-                                        width: 1.5),
-                                  ),
-                                  child: Row(children: [
-                                    Icon(
-                                        _isLiked
-                                            ? Icons.favorite
-                                            : Icons.favorite_border,
-                                        color: _isLiked
-                                            ? Colors.white
-                                            : const Color(0xFFB5294E),
-                                        size: 18),
-                                    const SizedBox(width: 8),
-                                    Text('${widget.photo.likes}',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: _isLiked
-                                                ? Colors.white
-                                                : const Color(
-                                                    0xFFB5294E),
-                                            fontSize: 14)),
-                                  ]),
-                                ),
+                            Text(
+                              _formatDate(widget.photo.id),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF9E8880),
                               ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFB5294E)
-                                      .withOpacity(0.1),
-                                  borderRadius:
-                                      BorderRadius.circular(50),
-                                  border: Border.all(
-                                      color: const Color(0xFFB5294E)
-                                          .withOpacity(0.3)),
-                                ),
-                                child: Text(
-                                    '${widget.photo.category[0].toUpperCase()}${widget.photo.category.substring(1)}',
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFFB5294E))),
-                              ),
-                            ]),
+                            ),
                             const SizedBox(height: 24),
                           ]),
                     ),

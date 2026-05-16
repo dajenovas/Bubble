@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:bubble/data/photo_store.dart';
 import 'package:bubble/screens/gallery_page.dart'; // reuse buildMemoryImage
 import 'dart:math' as math;
+import 'dart:async';
 import 'package:image_picker/image_picker.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 class ScrapbookPage extends StatefulWidget {
   const ScrapbookPage({super.key});
@@ -14,20 +16,57 @@ class ScrapbookPage extends StatefulWidget {
 class _ScrapbookPageState extends State<ScrapbookPage> {
   final _store = PhotoStore.instance;
   final _picker = ImagePicker();
+  late Timer _refreshTimer;
+  bool _isRefreshing = false;
+  final _connectivity = Connectivity();
 
   @override
   void initState() {
     super.initState();
     _store.addListener(_onStoreUpdate);
+    
+    // Auto-refresh every 5 seconds, but only on WiFi
+    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) {
+        _refreshOnWiFiOnly();
+      }
+    });
   }
 
   @override
   void dispose() {
     _store.removeListener(_onStoreUpdate);
+    _refreshTimer.cancel();
     super.dispose();
   }
 
   void _onStoreUpdate() => setState(() {});
+
+  Future<void> _refreshOnWiFiOnly() async {
+    if (!_isRefreshing && mounted) {
+      try {
+        final connectivityResult = await _connectivity.checkConnectivity();
+        
+        // Only refresh if connected to WiFi
+        if (connectivityResult == ConnectivityResult.wifi) {
+          _isRefreshing = true;
+          await _store.refresh();
+          _isRefreshing = false;
+
+        }
+      } catch (e) {
+
+      }
+    }
+  }
+
+  Future<void> _refreshData() async {
+    if (!_isRefreshing && mounted) {
+      _isRefreshing = true;
+      await _store.refresh();
+      _isRefreshing = false;
+    }
+  }
 
   Future<void> _addItem() async {
     final result = await showModalBottomSheet<String>(
@@ -78,8 +117,7 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
                   const SizedBox(height: 8),
                   Wrap(
                       spacing: 8,
-                      children:
-                          ['all', 'dates', 'selfies', 'cuddles'].map((cat) {
+                      children: _store.categories.map((cat) {
                         final sel = selectedCat == cat;
                         return GestureDetector(
                           onTap: () => ss(() => selectedCat = cat),
@@ -128,6 +166,12 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
 
     final rng = math.Random();
     final rotations = [-0.08, -0.05, 0.04, 0.07, -0.03, 0.06];
+    final alignmentChoice = rng.nextInt(3); // 0=left, 1=center, 2=right
+    final bool alignRight = alignmentChoice == 2;
+    final double rotation = alignmentChoice == 1 
+        ? 0.0 
+        : rotations[rng.nextInt(rotations.length)];
+    
     await _store.addItem(PhotoItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       type: ScrapItemType.polaroid,
@@ -135,8 +179,8 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
       isNetworkImage: false,
       caption:
           captionCtrl.text.trim().isEmpty ? null : captionCtrl.text.trim(),
-      rotation: rotations[rng.nextInt(rotations.length)],
-      alignRight: rng.nextBool(),
+      rotation: rotation,
+      alignRight: alignRight,
       category: selectedCat,
     ));
   }
@@ -191,6 +235,12 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
 
     if (quoteCtrl.text.trim().isEmpty) return;
     final rng = math.Random();
+    final alignmentChoice = rng.nextInt(3); // 0=left, 1=center, 2=right
+    final bool alignRight = alignmentChoice == 2;
+    final double rotation = alignmentChoice == 1 
+        ? 0.0 
+        : [-0.04, 0.03, -0.02][rng.nextInt(3)];
+    
     await _store.addItem(PhotoItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       type: ScrapItemType.quote,
@@ -201,8 +251,8 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
       quoteAttrib: attribCtrl.text.trim().isEmpty
           ? null
           : '- ${attribCtrl.text.trim()}',
-      rotation: [-0.04, 0.03, -0.02][rng.nextInt(3)],
-      alignRight: rng.nextBool(),
+      rotation: rotation,
+      alignRight: alignRight,
       category: 'all',
     ));
   }
@@ -237,12 +287,17 @@ class _ScrapbookPageState extends State<ScrapbookPage> {
                           fontSize: 16,
                           color: Color(0xFF9E8880),
                           height: 1.6)))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
-                  child: Column(
-                      children: _store.items.map((item) {
-                    return _AnimatedEntry(child: _buildItemWidget(item));
-                  }).toList()),
+              : RefreshIndicator(
+                  onRefresh: _refreshData,
+                  color: const Color(0xFFB5294E),
+                  backgroundColor: Colors.white,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
+                    child: Column(
+                        children: _store.items.reversed.toList().map((item) {
+                      return _AnimatedEntry(child: _buildItemWidget(item));
+                    }).toList()),
+                  ),
                 ),
         ),
       ]),
@@ -286,7 +341,7 @@ class _TopBar extends StatelessWidget {
               radius: 18,
               backgroundColor: Color(0xFFE8D5D5),
               backgroundImage:
-                  NetworkImage('https://picsum.photos/seed/avatar1/80/80')),
+                  AssetImage('assets/icon.png')),
           const Spacer(),
           const Text('Love Scrapbook',
               style: TextStyle(
@@ -447,13 +502,25 @@ class _PolaroidCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardW = screenW * 0.52;
-    final align =
-        item.alignRight ? Alignment.centerRight : Alignment.centerLeft;
-    final margin = item.alignRight
-        ? EdgeInsets.only(
-            right: 12, left: screenW * 0.1, top: 8, bottom: 8)
-        : EdgeInsets.only(
-            left: 12, right: screenW * 0.1, top: 8, bottom: 8);
+    
+    // Determine alignment based on rotation and alignRight
+    AlignmentGeometry align;
+    EdgeInsets margin;
+    
+    if (item.alignRight) {
+      align = Alignment.centerRight;
+      margin = EdgeInsets.only(
+          right: 12, left: screenW * 0.1, top: 8, bottom: 8);
+    } else if (item.rotation.abs() > 0.05) {
+      // If there's significant rotation, align left
+      align = Alignment.centerLeft;
+      margin = EdgeInsets.only(
+          left: 12, right: screenW * 0.1, top: 8, bottom: 8);
+    } else {
+      // Center alignment for minimal rotation
+      align = Alignment.center;
+      margin = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+    }
 
     return Align(
       alignment: align,

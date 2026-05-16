@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 // 2. Register in pubspec.yaml under flutter: assets:
 // 3. Change isNetwork to false and use AssetImage or Image.asset
 
-const _myImageUrl = 'https://picsum.photos/seed/avatar1/300/300';     // 👈 Replace with your photo
-const _sisterImageUrl = 'https://picsum.photos/seed/avatar2/300/300'; // 👈 Replace with your sister's photo
-const _myName = 'My Name';         // 👈 Replace
-const _sisterName = "Sister's Name"; // 👈 Replace
-const _relationshipStart = 'June 14, 2022'; // 👈 Replace
+const _myImageUrl = 'assets/Jeno.jpg';
+const _sisterImageUrl = 'assets/Jeni.jpg';
+const _myName = 'Jeno';         // 👈 Replace
+const _sisterName = "Jenii"; // 👈 Replace
+const _relationshipStart = 'April 14, 2020'; // 👈 Replace
 
 class UsPage extends StatelessWidget {
   const UsPage({super.key});
@@ -70,14 +70,14 @@ class UsPage extends StatelessWidget {
           name: _myName,
           role: 'The one who ♡',
           imageUrl: _myImageUrl,
-          color: const Color(0xFFFFB3C6),
+          color: const Color.fromARGB(255, 92, 133, 169),
         )),
         const SizedBox(width: 16),
         Expanded(child: _ProfileCard(
           name: _sisterName,
           role: 'The best sister',
           imageUrl: _sisterImageUrl,
-          color: const Color(0xFFD4A5C9),
+          color: Color.fromARGB(255, 135, 110, 168),
         )),
       ]),
     );
@@ -89,7 +89,6 @@ class UsPage extends StatelessWidget {
       _Guideline(emoji: '🔒', title: 'Private & just ours', body: 'This app is only for us. Keep the login safe and our bubble cosy.'),
       _Guideline(emoji: '📸', title: 'Add as many photos as you like', body: 'The more we add, the richer our scrapbook gets. No limits on love.'),
       _Guideline(emoji: '🎵', title: 'Quotes & lyrics welcome', body: 'Drop in lyrics, quotes, or little notes that remind you of us.'),
-      _Guideline(emoji: '❤️', title: 'Like freely', body: 'Tap the heart on any photo in the gallery to show some love.'),
       _Guideline(emoji: '🌸', title: 'Keep it sweet', body: 'This is our safe space — fill it with joy, silliness, and sweetness.'),
     ];
 
@@ -114,7 +113,7 @@ class _MilestoneBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final start = DateTime(2022, 6, 14); // Adjust to match _relationshipStart
+    final start = DateTime(2020, 4, 14); // Adjust to match _relationshipStart
     final diff = now.difference(start);
     final days = diff.inDays;
     final months = (days / 30.44).floor();
@@ -124,7 +123,7 @@ class _MilestoneBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFB3C6), Color(0xFFD4A5C9)],
+          colors: [Color.fromARGB(255, 92, 133, 169), Color.fromARGB(255, 135, 110, 168)],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
@@ -182,9 +181,13 @@ class _ProfileCard extends StatelessWidget {
             border: Border.all(color: color, width: 3),
             boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4))],
           ),
-          child: ClipOval(child: Image.network(imageUrl, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(color: color.withOpacity(0.3),
-              child: Icon(Icons.person_rounded, size: 40, color: color)))),
+          child: ClipOval(child: imageUrl.startsWith('assets/')
+            ? Image.asset(imageUrl, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: color.withOpacity(0.3),
+                  child: Icon(Icons.person_rounded, size: 40, color: color)))
+            : Image.network(imageUrl, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: color.withOpacity(0.3),
+                  child: Icon(Icons.person_rounded, size: 40, color: color)))),
         ),
         const SizedBox(height: 12),
         Text(name, style: const TextStyle(fontFamily: 'Georgia', fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF2D2D2D))),
